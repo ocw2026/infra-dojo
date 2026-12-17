@@ -1,0 +1,140 @@
+========================================
+ インフラ特訓道場 マニュアル
+========================================
+
+■ コンセプト
+ アプリはAIに作らせて、保守運用は自分でやる。
+ その練習台がこの「道場」です。
+
+ 道場は毎回、小さな障害（事件）を起こします。
+ あなたはSSHでログを見て原因を突き止め、
+ コマンドで直します。直すと自動でクリア記録。
+
+ IT業界の「カオスエンジニアリング」と同じ考え方で、
+ 座学より実機のほうが100倍身につきます。
+
+■ 安全の約束（ここだけ守れば壊れません）
+ ・事件は ~/infra-dojo の中だけで起きます。
+ ・ポートは 8099 だけ。ほかのアプリ(8080/8090)は
+   使いません。
+ ・OSの設定ファイルや他のサービスは触りません。
+ ・裏プロセスも sleep するだけの軽いものです。
+ ・どうしても困ったら reset で全部戻せます。
+
+■ フォルダの中身
+ server.py       道場のWebサーバー(ポート8099)
+ dojo.py         事件を起こす指令室
+ missions.py     ミッションの定義と共通部品
+ rogue_worker.py ミッション5の「裏プロセス」
+ setup.py        systemd登録（sudoで1回だけ）
+ selftest.py     自動テスト（本番に触らない）
+ config.json     設定（port / max_logs_mb）
+ state.json      クリア数などの記録
+ logs/           ログ置き場（10MB上限）
+ data/           秘密ファイル置き場
+ run/            PID・ロックファイル
+
+■ よく使うコマンド（Termiusにコピペ）
+ 事件を起こす
+python3 ~/infra-dojo/dojo.py next
+
+ ヒント
+python3 ~/infra-dojo/dojo.py hint
+
+ 状態
+python3 ~/infra-dojo/dojo.py status
+
+ ミッション一覧
+python3 ~/infra-dojo/dojo.py list
+
+ 事件を取り消して片付ける
+python3 ~/infra-dojo/dojo.py reset
+
+ 記録も全部リセット
+python3 ~/infra-dojo/dojo.py reset --all
+
+ サービス確認
+sudo systemctl status infra-dojo
+
+ ログを見る（直近30行）
+sudo journalctl -u infra-dojo -n 30
+
+ ログをリアルタイムで追う（qで抜ける）
+sudo journalctl -u infra-dojo -f
+
+ 起動・停止・再起動
+sudo systemctl start infra-dojo
+sudo systemctl stop infra-dojo
+sudo systemctl restart infra-dojo
+
+■ ミッション別の見どころ
+
+M1 サービス停止
+ 症状：画面が開かない。status が inactive/failed。
+ 学ぶ：systemctl status → start の流れ。
+ 復旧：sudo systemctl start infra-dojo
+
+M2 設定ファイル破損
+ 症状：起動しない。journal にJSONの行番号が出る。
+ 学ぶ：journalctl で読む → nano で直す →
+       python3 -m json.tool で文法チェック。
+ 復旧：nano ~/infra-dojo/config.json
+   または cp ~/infra-dojo/config.json.bak \
+          ~/infra-dojo/config.json
+ ※バックアップは config.json.bak にあります。
+
+M3 容量オーバー
+ 症状：起動しない。ログに合計サイズと上限が出る。
+ 学ぶ：du -sh / ls -lh で犯人さがし → rm。
+ 復旧：rm ~/infra-dojo/logs/bloated_debug.log
+ ※ls -lh で 50M に見えれば正解です。
+
+M4 権限エラー
+ 症状：起動しない。Permission denied とファイル名。
+ 学ぶ：ls -l でパーミッションを読む → chmod。
+ 復旧：chmod 644 ~/infra-dojo/data/dojo_secret.txt
+ ※644 = 持ち主が読み書き、みんなが読める。
+
+M5 邪魔な裏プロセス
+ 症状：起動しない。「rogue_worker が邪魔」とPID。
+ 学ぶ：ps aux | grep → kill PID。
+ 復旧：ps aux | grep rogue
+       kill 12345   （数字は自分の画面のPID）
+ ※kill のあと ps で何も出なければ成功。
+
+■ パーミッション早見表（M4で使う）
+ r = 4（読む）  w = 2（書く）  x = 1（実行）
+ 644 → rw- r-- r--  （普通のファイル）
+ 600 → rw- --- ---  （自分だけ）
+ 755 → rwx r-x r-x  （実行ファイル）
+ 000 → --- --- ---  （誰も読めない＝事件）
+
+■ PIDって何？
+ 動いているプログラム1つ1つにつく番号です。
+ ps で一覧、kill 番号 で止められます。
+ 番号は起動のたびに変わるので、毎回 ps で確認。
+
+■ つまずいたときの合言葉
+ 1. まずログ（journalctl -u infra-dojo -n 30）
+ 2. 出た文章をそのままAIに貼って聞く
+ 3. 直したら sudo systemctl restart infra-dojo
+ 4. status で active (running) を確認
+
+■ 記録について
+ 正常に起動できると、その時点で進行中のミッション
+ を自動でクリア扱いにします。
+ 画面(8099)のクリア数と履歴に残ります。
+
+■ 毎朝の自動事件（任意）
+ sudo python3 ~/infra-dojo/setup.py --timer
+ 毎朝7:00に dojo.py next が走ります。
+ やめるとき：
+ sudo python3 ~/infra-dojo/setup.py --no-timer
+
+■ 取り外し
+ sudo python3 ~/infra-dojo/setup.py --uninstall
+ rm -rf ~/infra-dojo
+
+ 道場はあくまで練習用。慣れたら同じやり方で
+ VPS（さくら・AWS等）を触ると、そのまま仕事に
+ つながります。いっしょに頑張りましょう！

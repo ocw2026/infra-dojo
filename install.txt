@@ -1,0 +1,111 @@
+========================================
+ インフラ特訓道場 インストール手順
+========================================
+
+■ これは何？
+ ラズパイの中に作る「特訓専用アプリ」です。
+ わざと小さな障害を起こして、自分で直す練習を
+ します。ほかのアプリ(8080/8090など)とは
+ 別フォルダ・別ポート(8099)で完全に独立なので、
+ そちらには一切影響しません。
+
+■ 用意するもの
+ ・ラズパイ（SSHで入れる状態）とTailscale（任意）
+ ・PixelのTermius または PCのPowerShell
+ ・git（入っていなければ手順2で入れられます）
+
+■ 手順1：ラズパイに入る（SSH）
+
+ssh <ユーザー名>@<ラズパイのIP>
+
+ <...> は自分の環境の値に置きかえます。
+ PixelのTermiusなら、つなぐだけでOKです。
+
+■ 手順2：GitHubから取ってくる
+
+git clone https://github.com/ocw2026/infra-dojo.git ~/infra-dojo
+
+ git が無いと言われたら、先にこれを1行:
+sudo apt install -y git
+
+ ※すでに ~/infra-dojo がある場合（旧ZIP版）は、
+   先に名前を変えてから clone してください:
+mv ~/infra-dojo ~/infra-dojo-old
+
+ ls ~/infra-dojo で server.py などが見えれば成功。
+
+■ 手順3：1発セットアップ（ここが本体）
+
+sudo python3 ~/infra-dojo/setup.py
+
+ 最後に「── できました！ ──」とURLが出れば完了。
+
+■ 手順4：画面を見る
+ Pixelのブラウザで下を開く。
+
+ http://<ラズパイのIP>:8099/
+
+ 「🟢 正常稼働中」が出れば大成功です！
+
+■ 使い方（毎日の特訓）
+ 事件を起こす：
+python3 ~/infra-dojo/dojo.py next
+
+ ヒントを見る（ネタバレ注意）：
+python3 ~/infra-dojo/dojo.py hint
+
+ いまの状態を見る：
+python3 ~/infra-dojo/dojo.py status
+
+ 直したあと（復旧）：
+sudo systemctl start infra-dojo
+
+ ■ 画面が開けなくなったら、それは正常です。
+   サービスが止まっている合図なので、
+   上の status と journalctl で調べましょう。
+
+■ 5つのミッション
+ 1. サービスが停止した
+ 2. 設定ファイルがこわれた
+ 3. ログが増えすぎて容量オーバー
+ 4. 秘密ファイルの権限エラー
+ 5. 邪魔な裏プロセス
+ next を押すたびに 1→2→3→4→5→1… と進みます。
+ 番号を指定したいときは next 3 のようにも書けます。
+
+■ 本当に動くか確かめたいとき（任意）
+
+python3 ~/infra-dojo/selftest.py
+
+ 本番には触らず、/tmp の中で全5ミッションを
+ 自動で試してくれます（1分ほど）。
+
+■ 毎朝7時に自動で事件を出す（任意）
+
+sudo python3 ~/infra-dojo/setup.py --timer
+
+ やめるとき：
+sudo python3 ~/infra-dojo/setup.py --no-timer
+
+■ アップデート（更新を取り込む）
+
+cd ~/infra-dojo && git pull
+sudo python3 ~/infra-dojo/setup.py
+
+■ こまったとき
+ ・画面が開かない → サービスが止まっています。
+   sudo systemctl status infra-dojo
+   sudo journalctl -u infra-dojo -n 30
+ ・全部なかったことにしたい：
+   python3 ~/infra-dojo/dojo.py reset --all
+ ・何度も失敗して進めない：
+   python3 ~/infra-dojo/dojo.py reset
+   sudo systemctl restart infra-dojo
+
+■ 取り外すとき
+
+sudo python3 ~/infra-dojo/setup.py --uninstall
+rm -rf ~/infra-dojo
+
+ 詳しい説明とコマンド集は ~/infra-dojo/manual.txt。
+ 分からないログは、そのままAIに貼って聞けばOK！

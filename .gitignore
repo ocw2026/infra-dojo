@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+state.json
+state.json.tmp
+config.json.bak
+logs/
+run/
+data/
