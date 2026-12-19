@@ -27,7 +27,8 @@ from pathlib import Path
 
 import missions
 from missions import (CONFIG, DATA, LOGS, ROOT, RUN, SECRET, STATE,
-                      SERVER_PID_FILE, load_state, save_state, service_pid)
+                      SERVER_PID_FILE, ensure_baseline, load_state, save_state,
+                      service_pid)
 
 UNIT = Path("/etc/systemd/system/infra-dojo.service")
 TIMER_SERVICE = Path("/etc/systemd/system/infra-dojo-drill.service")
@@ -154,11 +155,16 @@ def apply_owner(user):
             fixed += 1
         except OSError:
             pass
+        if path.is_symlink():
+            continue
         try:
             if path.is_dir():
                 os.chmod(str(path), 0o755)
-            elif path.name in ("config.json", "state.json",
-                               "config.json.bak", "dojo_secret.txt"):
+            elif path.name == "private.key":
+                os.chmod(str(path), 0o600)
+            elif path.name == "cleanup.py":
+                os.chmod(str(path), 0o755)
+            elif path.is_file():
                 os.chmod(str(path), 0o644)
         except OSError:
             pass
@@ -187,6 +193,11 @@ def make_files(user):
     if not STATE.exists():
         save_state(load_state())
         print(" ・state.json を作りました")
+    made = ensure_baseline()
+    if made:
+        print(" ・道場の基準ファイルを用意しました（%d個）" % len(made))
+    else:
+        print(" ・道場の基準ファイルはそろっています")
     fixed = apply_owner(user)
     if fixed:
         print(" ・%s の持ち物を %s にしておきました" % (ROOT.name, user))

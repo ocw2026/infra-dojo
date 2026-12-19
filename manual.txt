@@ -13,6 +13,10 @@
  IT業界の「カオスエンジニアリング」と同じ考え方で、
  座学より実機のほうが100倍身につきます。
 
+ ミッションは 基礎編1〜30 ＋ 応用編31〜50 の全50問。
+ 基礎編は1問1テーマ、応用編は2つ以上の異常や
+ 「設定の参照先をたどる」ような複合問題です。
+
 ■ 安全の約束（ここだけ守れば壊れません）
  ・事件は ~/infra-dojo の中だけで起きます。
  ・ポートは 8099 だけ。ほかのアプリ(8080/8090)は
@@ -24,19 +28,27 @@
 ■ フォルダの中身
  server.py       道場のWebサーバー(ポート8099)
  dojo.py         事件を起こす指令室
- missions.py     ミッションの定義と共通部品
+ missions.py     50ミッションの定義と共通部品
  rogue_worker.py ミッション5の「裏プロセス」
- setup.py        systemd登録（sudoで1回だけ）
+ worker_guard.py ミッション10の「古いPIDの処理」
+ setup.py        systemd登録と基準ファイル作成
  selftest.py     自動テスト（本番に触らない）
  config.json     設定（port / max_logs_mb）
  state.json      クリア数などの記録
  logs/           ログ置き場（10MB上限）
- data/           秘密ファイル置き場
+ data/           秘密ファイル・設定・鍵など
  run/            PID・ロックファイル
+ releases/       版(v1/v2)の置き場
+ tools/          道具(cleanup.py)
+ backups/        バックアップ置き場
+ ※ logs/ 以降は初回起動や setup.py が自動で作ります。
 
 ■ よく使うコマンド（Termiusにコピペ）
  事件を起こす
 python3 ~/infra-dojo/dojo.py next
+
+ 番号を指定して事件を起こす
+python3 ~/infra-dojo/dojo.py next 31
 
  ヒント
 python3 ~/infra-dojo/dojo.py hint
@@ -67,7 +79,7 @@ sudo systemctl start infra-dojo
 sudo systemctl stop infra-dojo
 sudo systemctl restart infra-dojo
 
-■ ミッション別の見どころ
+■ 基本の5問（1〜5）の見どころ
 
 M1 サービス停止
  症状：画面が開かない。status が inactive/failed。
@@ -102,11 +114,53 @@ M5 邪魔な裏プロセス
        kill 12345   （数字は自分の画面のPID）
  ※kill のあと ps で何も出なければ成功。
 
-■ パーミッション早見表（M4で使う）
+■ 基礎編（6〜30）で学ぶコマンド早見
+ 6  port の値        cat -n / python3 -m json.tool
+ 7  logs フォルダ     mkdir -p
+ 8  .env の書き方     cat -n / nano / app.env.bak
+ 9  一時ファイル      find -name "*.tmp" -delete
+10  古いPID          cat run/worker.pid / kill
+11  ロック残り        ls -l run/ / cat / rm
+12  秘密ファイル      ls -la / find / mv
+13  config 失踪       cp config.json.bak config.json
+14  CRLF 改行         file / sed -i 's/\r$//'
+15  公開キー          find -name "public.key" / mv
+16  リンク切れ        ls -l / ln -sfn
+17  motd 破損         diff / cp motd.txt.bak motd.txt
+18  許可リスト        grep / echo "..." >>
+19  最終行 NG         tail -n 3 / sed -i
+20  空のキュー        ls -l / echo "job=ping" >
+21  隠しファイル      ls -la / mv（.htoken）
+22  実行権限          ls -l / chmod +x
+23  フォルダ権限      ls -ld / chmod 755
+24  空フォルダ        ls -la / rmdir
+25  log_level         grep / sed -i
+26  キャッシュ        du -sh data/cache/*
+27  todo 行数         wc -l / head -n 3 / mv
+28  起動印            touch data/ready
+29  古いアーカイブ    rm logs/archive/*.old
+30  秘密鍵 600        chmod 600 private.key
+
+■ 応用編（31〜50）の考え方
+ ・エラーを1つ直しても、まだ起動しません。
+   もう一度 start → journalctl で「次の異常」を
+   見つけて、順番に直していきます。
+ ・31〜40は基礎編の2つの組み合わせ。
+ ・41は logs/app.log の ERROR 行をたどります。
+ ・42は「*.tmp だけ消す・.keep は残す」整理。
+ ・43は du -sh で奥のフォルダの犯人を探します。
+ ・44は app.env の DOJO_PORT と config の port の
+   食い違いをそろえます。
+ ・45〜48は権限・行数・アーカイブ・改行の複合。
+ ・49は設定・裏プロセス・ロックの3段階。
+ ・50は4つ重なった最終ボスです。
+
+■ パーミッション早見表
  r = 4（読む）  w = 2（書く）  x = 1（実行）
  644 → rw- r-- r--  （普通のファイル）
  600 → rw- --- ---  （自分だけ）
- 755 → rwx r-x r-x  （実行ファイル）
+ 755 → rwx r-x r-x  （実行ファイル・フォルダ）
+ 555 → r-x r-x r-x  （読むだけ＝書けない）
  000 → --- --- ---  （誰も読めない＝事件）
 
 ■ PIDって何？
@@ -130,6 +184,10 @@ M5 邪魔な裏プロセス
  毎朝7:00に dojo.py next が走ります。
  やめるとき：
  sudo python3 ~/infra-dojo/setup.py --no-timer
+
+■ アップデート
+ cd ~/infra-dojo && git pull
+ sudo python3 ~/infra-dojo/setup.py
 
 ■ 取り外し
  sudo python3 ~/infra-dojo/setup.py --uninstall

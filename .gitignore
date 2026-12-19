@@ -6,3 +6,7 @@ config.json.bak
 logs/
 run/
 data/
+releases/
+tools/
+backups/
+logs_old_backup/
